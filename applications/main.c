@@ -20,6 +20,7 @@ int main(void)
     //后续创建业务线程
     
 
+    rt_kprintf("Hello RT-Thread!\n");
 
 
     return RT_EOK;
