@@ -1,0 +1,120 @@
+{
+    "RT-Thread": "/gd32_rtt/rt-thread",
+    "Groups": [
+        {
+            "name": "Applications",
+            "path": "applications",
+            "files": [
+                "applications/main.c",
+                "applications/my_cmd.c",
+                "applications/SConscript"
+            ]
+        },
+        {
+            "name": "CPU",
+            "path": "../../../../libcpu/arm/common",
+            "files": [
+                "/gd32_rtt/rt-thread/libcpu/arm/common/atomic_arm.c",
+                "/gd32_rtt/rt-thread/libcpu/arm/common/div0.c",
+                "/gd32_rtt/rt-thread/libcpu/arm/common/showmem.c",
+                "/gd32_rtt/rt-thread/libcpu/arm/cortex-m4/context_gcc.S",
+                "/gd32_rtt/rt-thread/libcpu/arm/cortex-m4/cpuport.c",
+                "../../../../libcpu/arm/common/SConscript"
+            ]
+        },
+        {
+            "name": "DeviceDrivers",
+            "path": "../../../../components/drivers/smp_call",
+            "files": [
+                "/gd32_rtt/rt-thread/components/drivers/core/device.c",
+                "/gd32_rtt/rt-thread/components/drivers/ipc/completion_comm.c",
+                "/gd32_rtt/rt-thread/components/drivers/ipc/completion_up.c",
+                "/gd32_rtt/rt-thread/components/drivers/ipc/condvar.c",
+                "/gd32_rtt/rt-thread/components/drivers/ipc/dataqueue.c",
+                "/gd32_rtt/rt-thread/components/drivers/ipc/pipe.c",
+                "/gd32_rtt/rt-thread/components/drivers/ipc/ringblk_buf.c",
+                "/gd32_rtt/rt-thread/components/drivers/ipc/ringbuffer.c",
+                "/gd32_rtt/rt-thread/components/drivers/ipc/waitqueue.c",
+                "/gd32_rtt/rt-thread/components/drivers/ipc/workqueue.c",
+                "/gd32_rtt/rt-thread/components/drivers/pin/dev_pin.c",
+                "/gd32_rtt/rt-thread/components/drivers/serial/dev_serial.c",
+                "../../../../components/drivers/smp_call/SConscript"
+            ]
+        },
+        {
+            "name": "Drivers",
+            "path": "board",
+            "files": [
+                "board/board.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32_drivers/drv_gpio.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32_drivers/drv_usart.c",
+                "board/SConscript"
+            ]
+        },
+        {
+            "name": "Finsh",
+            "path": "../../../../components/finsh",
+            "files": [
+                "/gd32_rtt/rt-thread/components/finsh/shell.c",
+                "/gd32_rtt/rt-thread/components/finsh/msh.c",
+                "/gd32_rtt/rt-thread/components/finsh/msh_parse.c",
+                "/gd32_rtt/rt-thread/components/finsh/cmd.c",
+                "../../../../components/finsh/SConscript"
+            ]
+        },
+        {
+            "name": "Kernel",
+            "path": ".",
+            "files": [
+                "/gd32_rtt/rt-thread/src/clock.c",
+                "/gd32_rtt/rt-thread/src/components.c",
+                "/gd32_rtt/rt-thread/src/cpu_up.c",
+                "/gd32_rtt/rt-thread/src/defunct.c",
+                "/gd32_rtt/rt-thread/src/idle.c",
+                "/gd32_rtt/rt-thread/src/ipc.c",
+                "/gd32_rtt/rt-thread/src/irq.c",
+                "/gd32_rtt/rt-thread/src/kservice.c",
+                "/gd32_rtt/rt-thread/src/mem.c",
+                "/gd32_rtt/rt-thread/src/object.c",
+                "/gd32_rtt/rt-thread/src/scheduler_comm.c",
+                "/gd32_rtt/rt-thread/src/scheduler_up.c",
+                "/gd32_rtt/rt-thread/src/thread.c",
+                "/gd32_rtt/rt-thread/src/timer.c",
+                "./SConscript"
+            ]
+        },
+        {
+            "name": "Libc",
+            "path": "../../../../src/klibc",
+            "files": [
+                "/gd32_rtt/rt-thread/components/libc/compilers/common/cctype.c",
+                "/gd32_rtt/rt-thread/components/libc/compilers/common/cstdlib.c",
+                "/gd32_rtt/rt-thread/components/libc/compilers/common/cstring.c",
+                "/gd32_rtt/rt-thread/components/libc/compilers/common/ctime.c",
+                "/gd32_rtt/rt-thread/components/libc/compilers/common/cunistd.c",
+                "/gd32_rtt/rt-thread/components/libc/compilers/common/cwchar.c",
+                "/gd32_rtt/rt-thread/components/libc/compilers/newlib/syscalls.c",
+                "/gd32_rtt/rt-thread/src/klibc/kerrno.c",
+                "/gd32_rtt/rt-thread/src/klibc/kstdio.c",
+                "/gd32_rtt/rt-thread/src/klibc/kstring.c",
+                "/gd32_rtt/rt-thread/src/klibc/rt_vsnprintf_tiny.c",
+                "/gd32_rtt/rt-thread/src/klibc/rt_vsscanf.c",
+                "../../../../src/klibc/SConscript"
+            ]
+        },
+        {
+            "name": "Libraries",
+            "path": "../libraries/gd32-arm-series-latest/GD32F30x",
+            "files": [
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-cmsis-latest/GD32F30x/GD/GD32F30x/Source/GCC/startup_gd32f30x_hd.s",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-cmsis-latest/GD32F30x/GD/GD32F30x/Source/system_gd32f30x.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_exti.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_gpio.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_misc.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_rcu.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_usart.c",
+                "../libraries/gd32-arm-series-latest/GD32F30x/SConscript"
+            ]
+        }
+    ]
+}

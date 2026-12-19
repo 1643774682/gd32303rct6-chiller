@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "scons 编译",
+      "type": "shell",
+      "command": "export RTT_EXEC_PATH=/usr/bin && scons -j$(nproc)",
+      "options": { "cwd": "${workspaceFolder}", "shell": { "executable": "/bin/bash", "args": ["-lc"] } },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "scons 重新编译",
+      "type": "shell",
+      "command": "rm -rf build && export RTT_EXEC_PATH=/usr/bin && scons -j$(nproc)",
+      "options": { "cwd": "${workspaceFolder}", "shell": { "executable": "/bin/bash", "args": ["-lc"] } },
+      "problemMatcher": []
+    },
+    {
+      "label": "烧录 (ST-Link)",
+      "type": "shell",
+      "command": "openocd -f interface/stlink.cfg -f /gd32_rtt/rt-thread/bsp/gd32/arm/gd32303rct6-chiller/gd32f30x.cfg -c \"program project.bin 0x08000000 verify reset exit\"",
+      "options": { "cwd": "${workspaceFolder}", "shell": { "executable": "/bin/bash", "args": ["-lc"] } },
+      "problemMatcher": []
+    }
+  ]
+}

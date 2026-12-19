@@ -1,0 +1,18 @@
+# 编译产物
+build/
+__pycache__/
+project.bin
+project.elf
+project.hex
+rtthread.map
+*.map
+
+# scons 构建缓存
+.sconsign.dblite
+
+# RT-Thread menuconfig 生成物
+.config
+.config.old
+
+# 软件包源码（clone 后 pkgs --update 恢复）
+packages/
