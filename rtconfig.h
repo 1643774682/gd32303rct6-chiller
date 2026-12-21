@@ -154,6 +154,10 @@
 #define RT_USING_SERIAL_V1
 #define RT_SERIAL_USING_DMA
 #define RT_SERIAL_RB_BUFSZ 64
+#define RT_USING_ADC
+#define RT_USING_ADC_V1
+#define RT_USING_PWM
+#define RT_USING_WDT
 #define RT_USING_PIN
 /* end of Device Drivers */
 
@@ -452,6 +456,11 @@
 #define BSP_UART0_TX_PIN "PA9"
 #define BSP_UART0_RX_PIN "PA10"
 #define BSP_UART0_AFIO "AF1"
+#define BSP_USING_UART3
+#define BSP_UART3_TX_PIN "PC10"
+#define BSP_UART3_RX_PIN "PC11"
+#define BSP_UART3_AFIO "AF7"
+#define BSP_USING_WDT
 #define BSP_USING_GD_DBG
 /* end of On-chip Peripheral Drivers */
 
