@@ -107,6 +107,7 @@
 #define RT_USING_CONSOLE
 #define RT_CONSOLEBUF_SIZE 128
 #define RT_CONSOLE_DEVICE_NAME "uart0"
+#define RT_USING_CONSOLE_OUTPUT_CTL
 #define RT_VER_NUM 0x50301
 #define RT_BACKTRACE_LEVEL_MAX_NR 32
 /* end of RT-Thread Kernel */
@@ -152,11 +153,7 @@
 #define RT_SYSTEM_WORKQUEUE_PRIORITY 23
 #define RT_USING_SERIAL
 #define RT_USING_SERIAL_V1
-#define RT_SERIAL_USING_DMA
-#define RT_SERIAL_RB_BUFSZ 64
-#define RT_USING_ADC
-#define RT_USING_ADC_V1
-#define RT_USING_PWM
+#define RT_SERIAL_RB_BUFSZ 256
 #define RT_USING_WDT
 #define RT_USING_PIN
 /* end of Device Drivers */
@@ -238,6 +235,9 @@
 /* IoT Cloud */
 
 /* end of IoT Cloud */
+#define PKG_USING_AGILE_MODBUS
+#define PKG_USING_AGILE_MODBUS_V112
+#define PKG_AGILE_MODBUS_VER_NUM 0x10102
 /* end of IoT - internet of things */
 
 /* security packages */
@@ -456,6 +456,9 @@
 #define BSP_UART0_TX_PIN "PA9"
 #define BSP_UART0_RX_PIN "PA10"
 #define BSP_UART0_AFIO "AF1"
+#define BSP_UART1_TX_PIN "PA2"
+#define BSP_UART1_RX_PIN "PA3"
+#define BSP_UART1_AFIO "AF7"
 #define BSP_USING_UART3
 #define BSP_UART3_TX_PIN "PC10"
 #define BSP_UART3_RX_PIN "PC11"

@@ -1,13 +1,3 @@
-/*
- * Copyright (c) 2006-2022, RT-Thread Development Team
- *
- * SPDX-License-Identifier: Apache-2.0
- *
- * Change Logs:
- * Date           Author       Notes
- * 2021-08-20     BruceOu      first implementation
- */
-
 #include <stdio.h>
 #include <rtthread.h>
 #include <rtdevice.h>
@@ -15,12 +5,12 @@
 
 
 
+//添加头文件
+#include "mb_slave.h"
+
 int main(void)
 {
-    //后续创建业务线程
-    
-
-    rt_kprintf("Hello RT-Thread!\n");
+    mb_slave_init();
 
 
     return RT_EOK;

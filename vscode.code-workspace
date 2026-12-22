@@ -28,6 +28,10 @@
             "name": "rtthread/components/drivers/smp_call"
         },
         {
+            "path": "../../../../components/drivers/watchdog",
+            "name": "rtthread/components/drivers/watchdog"
+        },
+        {
             "path": "../../../../components/finsh",
             "name": "rtthread/components/finsh"
         },

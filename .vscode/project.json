@@ -2,11 +2,21 @@
     "RT-Thread": "/gd32_rtt/rt-thread",
     "Groups": [
         {
+            "name": "agile_modbus",
+            "path": "packages/agile_modbus-v1.1.2",
+            "files": [
+                "packages/agile_modbus-v1.1.2/src/agile_modbus.c",
+                "packages/agile_modbus-v1.1.2/src/agile_modbus_rtu.c",
+                "packages/agile_modbus-v1.1.2/src/agile_modbus_tcp.c",
+                "packages/agile_modbus-v1.1.2/util/agile_modbus_slave_util.c",
+                "packages/agile_modbus-v1.1.2/SConscript"
+            ]
+        },
+        {
             "name": "Applications",
             "path": "applications",
             "files": [
                 "applications/main.c",
-                "applications/my_cmd.c",
                 "applications/SConscript"
             ]
         },
@@ -38,7 +48,19 @@
                 "/gd32_rtt/rt-thread/components/drivers/ipc/workqueue.c",
                 "/gd32_rtt/rt-thread/components/drivers/pin/dev_pin.c",
                 "/gd32_rtt/rt-thread/components/drivers/serial/dev_serial.c",
+                "/gd32_rtt/rt-thread/components/drivers/watchdog/dev_watchdog.c",
                 "../../../../components/drivers/smp_call/SConscript"
+            ]
+        },
+        {
+            "name": "drivers",
+            "path": "driver",
+            "files": [
+                "driver/Src/drv_flash.c",
+                "driver/Src/drv_param.c",
+                "driver/Src/mb_slave.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_fmc.c",
+                "driver/SConscript"
             ]
         },
         {
@@ -48,6 +70,7 @@
                 "board/board.c",
                 "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32_drivers/drv_gpio.c",
                 "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32_drivers/drv_usart.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32_drivers/drv_wdt.c",
                 "board/SConscript"
             ]
         },
@@ -75,6 +98,7 @@
                 "/gd32_rtt/rt-thread/src/irq.c",
                 "/gd32_rtt/rt-thread/src/kservice.c",
                 "/gd32_rtt/rt-thread/src/mem.c",
+                "/gd32_rtt/rt-thread/src/mempool.c",
                 "/gd32_rtt/rt-thread/src/object.c",
                 "/gd32_rtt/rt-thread/src/scheduler_comm.c",
                 "/gd32_rtt/rt-thread/src/scheduler_up.c",
@@ -109,10 +133,12 @@
                 "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-cmsis-latest/GD32F30x/GD/GD32F30x/Source/GCC/startup_gd32f30x_hd.s",
                 "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-cmsis-latest/GD32F30x/GD/GD32F30x/Source/system_gd32f30x.c",
                 "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_exti.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_fwdgt.c",
                 "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_gpio.c",
                 "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_misc.c",
                 "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_rcu.c",
                 "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_usart.c",
+                "/gd32_rtt/rt-thread/bsp/gd32/arm/libraries/gd32-arm-series-latest/GD32F30x/GD32F30x_standard_peripheral/Source/gd32f30x_wwdgt.c",
                 "../libraries/gd32-arm-series-latest/GD32F30x/SConscript"
             ]
         }

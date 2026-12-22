@@ -139,18 +139,12 @@ static void mb_frame_process(int len)
 
         //调试日志:实际写入串口的字节数
         LOG_D("write %d/%d bytes",wlen,send_len);
-
-        //发送完等 echo 字节全部回到 RX 再清一次,防止自激
-        //9600 下 1 字节约 1.15ms,延时 3ms 足够最后 1 字节进 ringbuffer
         rt_thread_mdelay(3);
         mb_flush_rx();
     }
 }
 
 //清空信号量累积计数
-//信号量只当"有新数据"的唤醒提示:ISR 每收 1 字节 release 一次,而线程是
-//直接从 ringbuffer 读数据,读数据不消耗信号量,所以计数会累积变多。
-//每次真正睡眠前必须清干净,否则 rt_sem_take 会立刻返回造成假唤醒空转
 static void mb_sem_drain(void)
 {
     while (rt_sem_take(&g_rx_sem, 0) == RT_EOK)
@@ -180,10 +174,7 @@ static rt_uint8_t mb_wait_first_byte(void)
     }
 }
 
-//Modbus读线程:首字节阻塞读 + 字符间 20ms 空闲超时判帧尾
-//注意:本驱动用的是串口 V1 中断(RT_DEVICE_FLAG_INT_RX,每字节 RBNE 中断),
-//没有开 IDLE 空闲中断(GD32 驱动里 IDLE 只在 DMA 模式下处理),所以帧尾
-//完全由软件 20ms 字符间超时判定
+//Modbus读线程
 static void mb_thread_entry(void *parameter)
 {
     (void)parameter;
@@ -222,10 +213,6 @@ static void mb_thread_entry(void *parameter)
         mb_frame_process(frame_len);
     }
 }
-
-
-
-
 
 //初始化
 int mb_slave_init(void)

@@ -18,11 +18,15 @@
                 "build/compile_commands.json"
             ],
             "includePath": [
+                "packages/agile_modbus-v1.1.2/inc",
+                "packages/agile_modbus-v1.1.2/util",
                 "applications",
                 "../../../../libcpu/arm/common",
                 "../../../../libcpu/arm/cortex-m4",
                 "../../../../components/drivers/smp_call",
                 "../../../../components/drivers/include",
+                "driver",
+                "driver/Inc",
                 "board",
                 "../libraries/gd32_drivers",
                 "../libraries/gd32_drivers/config",
