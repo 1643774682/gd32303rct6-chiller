@@ -1,0 +1,18 @@
+from building import *
+import os
+
+cwd = GetCurrentDir()                    # 本文件所在目录 = driver/
+
+CPPPATH = [cwd, os.path.join(cwd, 'Inc')]
+
+# 源码列表：自动收集 Src 下全部 .c
+# 之后每新建一个驱动（drv_fan.c 等）都自动进编译，不用回来改这里
+src = Glob('Src/*.c')
+
+# 官方共享库 SConscript 未收集 FMC 驱动源文件,drv_flash.c 参数存储用,这里补编(仅本 BSP 生效)
+src += [os.path.join(cwd, '..', '..', 'libraries', 'gd32-arm-series-latest',
+                     'GD32F30x', 'GD32F30x_standard_peripheral', 'Source', 'gd32f30x_fmc.c')]
+
+group = DefineGroup('drivers', src, depend=[''], CPPPATH=CPPPATH)
+
+Return('group')
