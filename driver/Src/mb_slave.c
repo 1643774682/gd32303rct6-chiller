@@ -36,11 +36,26 @@ static volatile uint16_t g_hold_regs[MB_REG_NUM];
 static struct rt_thread s_mb_thread;
 static rt_uint8_t  s_mb_stack[MB_THREAD_STACK_SIZE];
 
-static rt_uint8_t  g_read_buf[MB_RX_BUFSZ];     /* 直接作为 ctx->read_buf */
+static rt_uint8_t  g_read_buf[MB_RX_BUFSZ];     
 static rt_uint8_t  g_send_buf[MB_RX_BUFSZ];
 
 static agile_modbus_rtu_t g_ctx_rtu;
 static agile_modbus_slave_util_t _slave_util = {0};
+
+//msh命令
+static void mb_slave_cmd(int argc, char **argv)
+{
+    int i;
+    (void)argc; (void)argv;
+
+    rt_kprintf("== Modbus RTU slave ==\n");
+    rt_kprintf("dev=%s baud=%d addr=%d\n",MB_UART_NAME,MB_UART_BAUDRATE,MB_SLAVE_ADDR);
+    rt_kprintf("hold regs %d (0x0000~0x%04X):\n",MB_REG_NUM,MB_REG_NUM - 1);
+    for (i = 0; i < MB_REG_NUM; i++)
+        rt_kprintf("[%d]=%d ",i,g_hold_regs[i]);
+    rt_kprintf("\n");
+}
+MSH_CMD_EXPORT(mb_slave_cmd,show modbus slave status);
 
 /* --------------------- slave_util 读写回调 --------------------- */
 
@@ -132,78 +147,92 @@ static void mb_frame_process(int len)
     }
 }
 
-/* Modbus 读线程:首字节阻塞读 + 字符间 20ms 空闲判帧尾 */
-static void mb_thread_entry(void *parameter)
+//清空信号量累积计数
+//信号量只当"有新数据"的唤醒提示:ISR 每收 1 字节 release 一次,而线程是
+//直接从 ringbuffer 读数据,读数据不消耗信号量,所以计数会累积变多。
+//每次真正睡眠前必须清干净,否则 rt_sem_take 会立刻返回造成假唤醒空转
+static void mb_sem_drain(void)
+{
+    while (rt_sem_take(&g_rx_sem, 0) == RT_EOK)
+        ;
+}
+
+//阻塞等首字节,不占 CPU
+static rt_uint8_t mb_wait_first_byte(void)
 {
     rt_uint8_t ch;
-    int        frame_len = 0;
-
-    (void)parameter;
 
     while (1)
     {
-        /* 阻塞等首字节 */
-        while (rt_device_read(s_uart,-1,&ch,1) != 1)
-        {
-            /* read 返回 0:驱动暂时没数据,把手里的旧信号量拿走再等,
-             * 避免拿旧信号量空转把 CPU 打满
-             */
-            rt_sem_take(&g_rx_sem, 0);
-            rt_sem_take(&g_rx_sem, 0);
-        }
+        //1. ringbuffer 有数据就直接取(覆盖"上次清 sem 期间刚到的")
+        if (rt_device_read(s_uart, -1, &ch, 1) == 1)
+            return ch;
 
+        //2. 缓冲空了:清掉历史累积的通知,防止假唤醒空转
+        mb_sem_drain();
+
+        //3. 清 sem 期间可能又进了字节,再确认一次
+        if (rt_device_read(s_uart, -1, &ch, 1) == 1)
+            return ch;
+
+        //4. 真没数据了:阻塞睡到 ISR release 为止
+        rt_sem_take(&g_rx_sem, RT_WAITING_FOREVER);
+    }
+}
+
+//Modbus读线程:首字节阻塞读 + 字符间 20ms 空闲超时判帧尾
+//注意:本驱动用的是串口 V1 中断(RT_DEVICE_FLAG_INT_RX,每字节 RBNE 中断),
+//没有开 IDLE 空闲中断(GD32 驱动里 IDLE 只在 DMA 模式下处理),所以帧尾
+//完全由软件 20ms 字符间超时判定
+static void mb_thread_entry(void *parameter)
+{
+    (void)parameter;
+
+    rt_uint8_t ch;
+    int frame_len = 0;
+
+    while (1)
+    {
+        //首字节:阻塞等,不占 CPU
+        g_read_buf[0] = mb_wait_first_byte();
         frame_len = 1;
-        g_read_buf[0] = ch;
 
-        /* 收帧内后续字节:连续有数据就一直收,空闲超过 20ms 认为帧结束 */
+        //收帧内后续字节:有就收,空了限时等,超时即帧尾
         while (frame_len < (int)sizeof(g_read_buf))
         {
-            if (rt_device_read(s_uart, -1, &ch, 1) != 1)
+            if (rt_device_read(s_uart, -1, &ch, 1) == 1)
             {
-                /* 暂时没数据,最多等 MB_FRAME_TIMEOUT_TICK(20 tick = 20ms,
-                 * RT_TICK_PER_SECOND=1000)。
-                 * 注意:rt_sem_take 超时返回 -RT_ETIMEOUT(负值),
-                 * 不是 +RT_ETIMEOUT,这里用 != RT_EOK 判超时/失败。 */
-                if (rt_sem_take(&g_rx_sem, MB_FRAME_TIMEOUT_TICK) != RT_EOK)
-                {
-                    rt_sem_take(&g_rx_sem, 0);      /* 拿掉超时前一刻到的信号量 */
-                    break;                          /* 空闲超时,帧尾 */
-                }
-                rt_sem_take(&g_rx_sem, 0);
-                continue;                           /* 又有数据,继续收 */
+                g_read_buf[frame_len++] = ch;
+                continue;
             }
 
-            g_read_buf[frame_len++] = ch;
+            //缓冲空了:先清累积通知,再确认一次(防清 sem 期间刚到字节)
+            mb_sem_drain();
+            if (rt_device_read(s_uart, -1, &ch, 1) == 1)
+            {
+                g_read_buf[frame_len++] = ch;
+                continue;
+            }
+
+            //限时等新字节:超时返回 -RT_ETIMEOUT(负值),!= RT_EOK 即帧尾
+            if (rt_sem_take(&g_rx_sem, MB_FRAME_TIMEOUT_TICK) != RT_EOK)
+                break;
         }
 
         mb_frame_process(frame_len);
     }
 }
 
-/* ------------------------- msh 命令 ------------------------- */
 
-static void mb_slave_cmd(int argc, char **argv)
-{
-    int i;
 
-    (void)argc; (void)argv;
 
-    rt_kprintf("== Modbus RTU slave ==\n");
-    rt_kprintf("dev=%s baud=%d addr=%d\n", MB_UART_NAME, MB_UART_BAUDRATE, MB_SLAVE_ADDR);
-    rt_kprintf("hold regs %d (0x0000~0x%04X):\n", MB_REG_NUM, MB_REG_NUM - 1);
-    for (i = 0; i < MB_REG_NUM; i++)
-        rt_kprintf("[%d]=%d ", i, g_hold_regs[i]);
-    rt_kprintf("\n");
-}
-MSH_CMD_EXPORT(mb_slave_cmd, show modbus slave status);
 
-/* ------------------------- 初始化 ------------------------- */
-
+//初始化
 int mb_slave_init(void)
 {
     rt_err_t ret;
 
-    /* 1. 找串口 */
+    //找串口
     s_uart = rt_device_find(MB_UART_NAME);
     if (s_uart == RT_NULL)
     {
@@ -211,7 +240,7 @@ int mb_slave_init(void)
         return -1;
     }
 
-    /* 2. 开串口(open 时注册 RX 回调,中断来数据只 post 信号量) */
+    //开串口
     ret = rt_device_open(s_uart,RT_DEVICE_FLAG_INT_RX);
     if (ret != RT_EOK)
     {
@@ -219,7 +248,7 @@ int mb_slave_init(void)
         return -1;
     }
 
-    /* 3. 配参数:9600 8N1 */
+    //配置参数
     {
         struct serial_configure cfg = RT_SERIAL_CONFIG_DEFAULT;
 
@@ -236,14 +265,14 @@ int mb_slave_init(void)
         }
     }
 
-    /* 4. 信号量 */
+    //初始化信号量
     rt_sem_init(&g_rx_sem,"mb_rx",0,RT_IPC_FLAG_FIFO);
 
-    /* 5. 协议栈上下文:首字节阻塞,帧尾由 20ms 空闲判,不用库的读函数收帧 */
-    agile_modbus_rtu_init(&g_ctx_rtu, g_send_buf, sizeof(g_send_buf), g_read_buf, sizeof(g_read_buf));
-    agile_modbus_set_slave(&g_ctx_rtu._ctx, MB_SLAVE_ADDR);
+    //modbus协议栈上下文
+    agile_modbus_rtu_init(&g_ctx_rtu,g_send_buf,sizeof(g_send_buf),g_read_buf,sizeof(g_read_buf));
+    agile_modbus_set_slave(&g_ctx_rtu._ctx,MB_SLAVE_ADDR);
 
-    /* 6. slave_util:字段顺序按库定义一一对应,读写回调见上面 */
+    //字段定义
     _slave_util.tab_bits            = RT_NULL;
     _slave_util.nb_bits             = 0;
     _slave_util.tab_input_bits      = RT_NULL;
@@ -256,11 +285,11 @@ int mb_slave_init(void)
     _slave_util.special_function    = RT_NULL;
     _slave_util.done                = RT_NULL;
 
-    /* 7. 注册 RX 回调并开中断 */
-    rt_device_set_rx_indicate(s_uart, mb_uart_rx_ind);
-    rt_device_set_tx_complete(s_uart, RT_NULL);
+    //注册RX回调并开中断
+    rt_device_set_rx_indicate(s_uart,mb_uart_rx_ind);
+    rt_device_set_tx_complete(s_uart,RT_NULL);
 
-    /* 8. 读线程:静态创建,不用 rt_thread_create */
+    //静态创建线程
     rt_thread_init(&s_mb_thread,
                    "mb_rx",
                    mb_thread_entry,
@@ -269,8 +298,7 @@ int mb_slave_init(void)
                    sizeof(s_mb_stack),
                    MB_THREAD_PRIO,
                    MB_THREAD_TICK);
+    //启动线程
     rt_thread_startup(&s_mb_thread);
-
-    LOG_I("mb slave init ok, uart3 9600 addr1");
     return 0;
 }
