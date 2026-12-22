@@ -1,6 +1,13 @@
 #include "mb_slave.h"
+
+
+
+//设备头文件
 #include <rtdevice.h>
-#include <string.h>
+
+
+
+//agile_modbus头文件
 #include <agile_modbus.h>
 #include <agile_modbus_rtu.h>
 #include <agile_modbus_slave_util.h>
@@ -9,12 +16,13 @@
 #define DBG_LVL    DBG_LOG
 #include <rtdbg.h>
 
-#define MB_THREAD_STACK_SIZE   1024
+
+
+#define MB_THREAD_STACK_SIZE   1024                                             //接收线程栈空间1024字节
 #define MB_THREAD_PRIO         25      /* 低于 tshell(20),保证 msh 不被饿死 */
 #define MB_THREAD_TICK         10
 
 #define MB_RX_BUFSZ            256     /* 接收缓冲,也作为 ctx->read_buf 直接喂库 */
-#define MB_FRAME_IDLE_TICKS    20      /* 字符间空闲判帧尾:20 tick = 20ms(1 tick = 1ms) */
 
 #define MB_REG_NUM             10      /* 占位保持寄存器:地址 0x0000~0x0009 */
 
@@ -91,31 +99,34 @@ static void mb_frame_process(int len)
 {
     int send_len;
     int wlen;
-    int i;
 
-    /* 最短 RTU 请求帧 4 字节(地址+功能码+2字节CRC),更短的直接丢 */
-    if (len < 4)
+    //最短 RTU 请求帧 4 字节(地址+功能码+2字节CRC),更短的直接丢
+    if(len < 4)
         return;
 
-    /* 发送回复前先清接收缓冲:防止总线残余字节被拼进下一帧 */
+    //发送回复前先清接收缓冲:防止总线残余字节被拼进下一帧
     mb_flush_rx();
 
-    LOG_D("mb rx frame len=%d", len);
+    //调试日志:收到的帧长度
+    LOG_D("mb rx len=%d", len);
 
     send_len = agile_modbus_slave_handle(
-        &g_ctx_rtu._ctx, len, 0, agile_modbus_slave_util_callback,
-        &_slave_util, RT_NULL);
+        &g_ctx_rtu._ctx,len,0,agile_modbus_slave_util_callback,
+        &_slave_util,RT_NULL
+    );
 
-    LOG_D("handle ret=%d", send_len);
+    //调试日志:协议栈返回值(>0=生成回复的字节数,<=0=未回复)
+    LOG_D("handle ret=%d",send_len);
 
-    if (send_len > 0)
+    if(send_len > 0)
     {
-        wlen = rt_device_write(s_uart, -1, g_ctx_rtu._ctx.send_buf, send_len);
+        wlen = rt_device_write(s_uart,-1,g_ctx_rtu._ctx.send_buf,send_len);
 
-        LOG_D("write %d/%d bytes", wlen, send_len);
+        //调试日志:实际写入串口的字节数
+        LOG_D("write %d/%d bytes",wlen,send_len);
 
-        /* 发送完等 echo 字节全部回到 RX 再清一次,防止自激
-         * 9600 下 1 字节约 1.15ms,延时 3ms 足够最后 1 字节进 ringbuffer */
+        //发送完等 echo 字节全部回到 RX 再清一次,防止自激
+        //9600 下 1 字节约 1.15ms,延时 3ms 足够最后 1 字节进 ringbuffer
         rt_thread_mdelay(3);
         mb_flush_rx();
     }
@@ -132,10 +143,11 @@ static void mb_thread_entry(void *parameter)
     while (1)
     {
         /* 阻塞等首字节 */
-        while (rt_device_read(s_uart, -1, &ch, 1) != 1)
+        while (rt_device_read(s_uart,-1,&ch,1) != 1)
         {
             /* read 返回 0:驱动暂时没数据,把手里的旧信号量拿走再等,
-             * 避免拿旧信号量空转把 CPU 打满 */
+             * 避免拿旧信号量空转把 CPU 打满
+             */
             rt_sem_take(&g_rx_sem, 0);
             rt_sem_take(&g_rx_sem, 0);
         }
@@ -148,10 +160,11 @@ static void mb_thread_entry(void *parameter)
         {
             if (rt_device_read(s_uart, -1, &ch, 1) != 1)
             {
-                /* 暂时没数据,等最多 20ms。
+                /* 暂时没数据,最多等 MB_FRAME_TIMEOUT_TICK(20 tick = 20ms,
+                 * RT_TICK_PER_SECOND=1000)。
                  * 注意:rt_sem_take 超时返回 -RT_ETIMEOUT(负值),
                  * 不是 +RT_ETIMEOUT,这里用 != RT_EOK 判超时/失败。 */
-                if (rt_sem_take(&g_rx_sem, MB_FRAME_IDLE_TICKS) != RT_EOK)
+                if (rt_sem_take(&g_rx_sem, MB_FRAME_TIMEOUT_TICK) != RT_EOK)
                 {
                     rt_sem_take(&g_rx_sem, 0);      /* 拿掉超时前一刻到的信号量 */
                     break;                          /* 空闲超时,帧尾 */
@@ -194,12 +207,12 @@ int mb_slave_init(void)
     s_uart = rt_device_find(MB_UART_NAME);
     if (s_uart == RT_NULL)
     {
-        LOG_E("device %s not found", MB_UART_NAME);
+        LOG_E("device %s not found",MB_UART_NAME);
         return -1;
     }
 
     /* 2. 开串口(open 时注册 RX 回调,中断来数据只 post 信号量) */
-    ret = rt_device_open(s_uart, RT_DEVICE_FLAG_INT_RX);
+    ret = rt_device_open(s_uart,RT_DEVICE_FLAG_INT_RX);
     if (ret != RT_EOK)
     {
         LOG_E("open %s failed: %d", MB_UART_NAME, ret);
@@ -216,7 +229,7 @@ int mb_slave_init(void)
         cfg.stop_bits = STOP_BITS_1;
         cfg.parity    = PARITY_NONE;
 
-        if (rt_device_control(s_uart, RT_DEVICE_CTRL_CONFIG, &cfg) != RT_EOK)
+        if (rt_device_control(s_uart,RT_DEVICE_CTRL_CONFIG,&cfg) != RT_EOK)
         {
             LOG_E("config %s failed", MB_UART_NAME);
             return -1;
@@ -224,7 +237,7 @@ int mb_slave_init(void)
     }
 
     /* 4. 信号量 */
-    rt_sem_init(&g_rx_sem, "mb_rx", 0, RT_IPC_FLAG_FIFO);
+    rt_sem_init(&g_rx_sem,"mb_rx",0,RT_IPC_FLAG_FIFO);
 
     /* 5. 协议栈上下文:首字节阻塞,帧尾由 20ms 空闲判,不用库的读函数收帧 */
     agile_modbus_rtu_init(&g_ctx_rtu, g_send_buf, sizeof(g_send_buf), g_read_buf, sizeof(g_read_buf));
@@ -259,6 +272,5 @@ int mb_slave_init(void)
     rt_thread_startup(&s_mb_thread);
 
     LOG_I("mb slave init ok, uart3 9600 addr1");
-
     return 0;
 }
