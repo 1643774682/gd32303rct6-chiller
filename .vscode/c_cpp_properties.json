@@ -14,13 +14,12 @@
             "compilerPath": "/usr/bin/arm-none-eabi-gcc",
             "cStandard": "c99",
             "cppStandard": "c++11",
-            "compileCommands": [
-                "build/compile_commands.json"
-            ],
             "includePath": [
                 "packages/agile_modbus-v1.1.2/inc",
                 "packages/agile_modbus-v1.1.2/util",
                 "applications",
+                "applications/Inc",
+                "applications/Src",
                 "../../../../libcpu/arm/common",
                 "../../../../libcpu/arm/cortex-m4",
                 "../../../../components/drivers/smp_call",

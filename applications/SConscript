@@ -2,10 +2,13 @@ from building import *
 import os
 
 cwd = GetCurrentDir()
-src = Glob('*.c')
-CPPPATH = [cwd]
+CPPPATH = [cwd, os.path.join(cwd, 'Inc')]
 
-group = DefineGroup('Applications', src, depend = [''], CPPPATH = CPPPATH)
+# 根目录 main.c + Src 下业务 .c；Inc 放头文件
+src = Glob('*.c')
+src += Glob('Src/*.c')
+
+group = DefineGroup('Applications', src, depend=[''], CPPPATH=CPPPATH)
 
 list = os.listdir(cwd)
 for item in list:

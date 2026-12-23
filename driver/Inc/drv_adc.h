@@ -73,8 +73,8 @@ typedef enum
 typedef enum
 {
     DRV_ADC_TEMP_ADJ_NONE = 0,          /* 无补偿 */
-    DRV_ADC_TEMP_ADJ_UP,                /* 上调补偿 */
-    DRV_ADC_TEMP_ADJ_DOWN               /* 下调补偿（value_f 传负数） */
+    DRV_ADC_TEMP_ADJ_UP,                /* 上调补偿（value_c 传正数） */
+    DRV_ADC_TEMP_ADJ_DOWN               /* 下调补偿（value_c 传负数） */
 } drv_adc_temp_adj_t;
 
 /* ADC 采集结果（应用层只读拷贝） */
@@ -93,7 +93,7 @@ typedef struct
     struct
     {
         drv_adc_temp_adj_t mode;                        /* 补偿模式 */
-        rt_int8_t value_f;                              /* 补偿量(华氏度, 正=上调) */
+        float              value_c;                     /* 补偿量（摄氏度，正=上调，负=下调） */
     } adj;
 
     volatile rt_uint32_t sample_count;                  /* 累计采样次数（中断写，调试用） */
@@ -114,7 +114,7 @@ typedef struct
 typedef struct
 {
     drv_adc_temp_adj_t mode;            /* NONE / UP / DOWN */
-    rt_int8_t          value_f;         /* 补偿量（华氏度，UP 传正数，DOWN 传负数） */
+    float              value_c;         /* 补偿量（摄氏度，UP 传正数，DOWN 传负数） */
 } drv_adc_temp_adj_cmd_t;
 
 /* control 命令字 */

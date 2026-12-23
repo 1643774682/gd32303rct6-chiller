@@ -295,7 +295,7 @@ static int adc_hw_init(void)
         s_adc_data.temp.raw_x100[ch] = 7700;
     }
     s_adc_data.adj.mode    = DRV_ADC_TEMP_ADJ_NONE;
-    s_adc_data.adj.value_f = 0;
+    s_adc_data.adj.value_c = 0.0f;
 
     /* 2. 时钟：只需要 GPIOC 与 ADC0，TIMER7 时钟不再开启 */
     rcu_periph_clock_enable(RCU_GPIOC);
@@ -428,7 +428,7 @@ void ADC0_1_IRQHandler(void)
 }
 
 /* 单通道滤波 + NTC 换算 + 补偿 + 限幅，运行在温度算法线程上下文 */
-static void adc_service_channel(rt_uint8_t ch, drv_adc_temp_adj_t adj_mode, rt_int8_t adj_val)
+static void adc_service_channel(rt_uint8_t ch, drv_adc_temp_adj_t adj_mode, float adj_val)
 {
     adc_temp_chan_t *pc = &s_chan[ch];
     rt_uint16_t win[DRV_ADC_TEMP_WIN];
@@ -502,12 +502,14 @@ static void adc_service_channel(rt_uint8_t ch, drv_adc_temp_adj_t adj_mode, rt_i
     pc->win_fail_streak = 0U;
 
     temp_f = (float)fx100 / 100.0f;
+    temp_c = (temp_f - 32.0f) / 1.8f;
+
+    /* P12 补偿口径统一为摄氏度：在摄氏结果上加，避免原来加在华氏上
+     * 导致 1℃ 补偿实际只有 1℉≈0.556℃ 的问题。 */
     if ((adj_mode == DRV_ADC_TEMP_ADJ_UP) || (adj_mode == DRV_ADC_TEMP_ADJ_DOWN))
     {
-        temp_f += (float)adj_val;
+        temp_c += adj_val;
     }
-
-    temp_c = (temp_f - 32.0f) / 1.8f;
 
     if (pc->has_last != 0U)
     {
@@ -553,14 +555,14 @@ static void adc_service_channel(rt_uint8_t ch, drv_adc_temp_adj_t adj_mode, rt_i
 static void adc_service_all(void)
 {
     drv_adc_temp_adj_t adj_mode;
-    rt_int8_t adj_val;
+    float adj_val;
     rt_base_t level;
     rt_uint32_t ch;
 
     /* 补偿配置可能在 control 里被改，先做一份快照 */
     level = rt_hw_interrupt_disable();
     adj_mode = s_adc_data.adj.mode;
-    adj_val  = s_adc_data.adj.value_f;
+    adj_val  = s_adc_data.adj.value_c;
     rt_hw_interrupt_enable(level);
 
     for (ch = 0U; ch < (rt_uint32_t)DRV_ADC_CH_MAX; ch++)
@@ -612,8 +614,20 @@ static rt_err_t adc_open(rt_device_t dev, rt_uint16_t oflag)
     }
     else
     {
-        /* 重新 open：清掉上次关闭遗留的半窗口/故障状态 */
+        /* 重新 open：清掉上次关闭遗留的半窗口/故障状态，
+         * 同时清掉对外有效位与温度缓存，窗口重新攒满前不输出旧数据。 */
+        rt_uint32_t ch;
+
         adc_reset_channels();
+        level = rt_hw_interrupt_disable();
+        s_adc_data.temp.valid_mask = 0U;
+        for (ch = 0U; ch < (rt_uint32_t)DRV_ADC_CH_MAX; ch++)
+        {
+            s_adc_data.temp.temp_c[ch]   = 25.0f;
+            s_adc_data.temp.temp_f[ch]   = 77.0f;
+            s_adc_data.temp.raw_x100[ch] = 7700;
+        }
+        rt_hw_interrupt_enable(level);
     }
 
     /* 从 Y0 重新开始扫描；清 EOC 标志和挂起标志，再开 EOC 中断、启动 5ms 扫描软定时器 */
@@ -753,7 +767,7 @@ static rt_err_t adc_control(rt_device_t dev, int cmd, void *args)
         case DRV_ADC_TEMP_ADJ_DOWN:
             level = rt_hw_interrupt_disable();
             s_adc_data.adj.mode    = adj->mode;
-            s_adc_data.adj.value_f = adj->value_f;
+            s_adc_data.adj.value_c = adj->value_c;
             rt_hw_interrupt_enable(level);
             break;
         default:

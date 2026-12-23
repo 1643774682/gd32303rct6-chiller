@@ -12,6 +12,22 @@ static rt_bool_t s_flash_inited = RT_FALSE;
 /* 打包/解包用的临时缓冲,2 个槽大小足够(构建 + 读取对齐) */
 static uint8_t s_flash_buf[DRV_FLASH_SLOT_SIZE];
 
+/* RT 版本新增互斥锁：裸机是单主循环，RT 可能由控制线程/Modbus 线程
+ * 同时触发保存或读取，必须串行化对 s_flash_buf 和 FMC 的访问。 */
+static struct rt_mutex s_flash_lock;
+static rt_bool_t s_flash_lock_inited = RT_FALSE;
+
+static void flash_lock_ensure(void)
+{
+    if (!s_flash_lock_inited)
+    {
+        if (rt_mutex_init(&s_flash_lock, "drv_flash", RT_IPC_FLAG_PRIO) == RT_EOK)
+        {
+            s_flash_lock_inited = RT_TRUE;
+        }
+    }
+}
+
 /* 判断 seq a 是否在 b 之后(处理 uint32 回绕) */
 static rt_bool_t flash_seq_after(uint32_t a, uint32_t b)
 {
@@ -405,8 +421,8 @@ static int flash_refresh_info(void)
     return DRV_FLASH_OK;
 }
 
-/* 初始化:清状态后扫描两页 */
-int drv_flash_init(void)
+/* 初始化内部实现（调用者需持有 s_flash_lock） */
+static int flash_init_internal(void)
 {
     rt_memset(&s_flash_info, 0, sizeof(s_flash_info));
     s_flash_info.active_page = 0xFFU;
@@ -415,6 +431,19 @@ int drv_flash_init(void)
     s_flash_inited = RT_TRUE;
 
     return flash_refresh_info();
+}
+
+/* 初始化:清状态后扫描两页 */
+int drv_flash_init(void)
+{
+    int ret;
+
+    flash_lock_ensure();
+    rt_mutex_take(&s_flash_lock, RT_WAITING_FOREVER);
+    ret = flash_init_internal();
+    rt_mutex_release(&s_flash_lock);
+
+    return ret;
 }
 
 /* 读取参数:默认值铺底,再用 Flash 里的 TLV 覆盖 */
@@ -433,15 +462,19 @@ int drv_flash_load(drv_flash_params_t *params)
         return DRV_FLASH_ERR_PARAM;
     }
 
+    flash_lock_ensure();
+    rt_mutex_take(&s_flash_lock, RT_WAITING_FOREVER);
+
     /* 先铺默认值:记录里缺的 id 就保持默认,等于"加参数不影响老设置" */
     drv_param_fill_defaults(params->p, PARAM_NUM);
 
     if (!s_flash_inited)
     {
-        ret = drv_flash_init();
+        ret = flash_init_internal();
 
         if ((ret != DRV_FLASH_OK) && (ret != DRV_FLASH_EMPTY))
         {
+            rt_mutex_release(&s_flash_lock);
             return ret;
         }
     }
@@ -451,6 +484,7 @@ int drv_flash_load(drv_flash_params_t *params)
     if (latest == RT_NULL)
     {
         s_flash_info.last_error = DRV_FLASH_OK;
+        rt_mutex_release(&s_flash_lock);
         return DRV_FLASH_EMPTY;
     }
 
@@ -478,6 +512,7 @@ int drv_flash_load(drv_flash_params_t *params)
     }
 
     s_flash_info.last_error = DRV_FLASH_OK;
+    rt_mutex_release(&s_flash_lock);
 
     return DRV_FLASH_OK;
 }
@@ -539,7 +574,7 @@ static int flash_save_internal(const drv_flash_params_t *params, rt_bool_t force
 
     if (!s_flash_inited)
     {
-        ret = drv_flash_init();
+        ret = flash_init_internal();
 
         if ((ret != DRV_FLASH_OK) && (ret != DRV_FLASH_EMPTY))
         {
@@ -621,13 +656,27 @@ static int flash_save_internal(const drv_flash_params_t *params, rt_bool_t force
 /* 保存参数(与最新记录完全相同则跳过) */
 int drv_flash_save(const drv_flash_params_t *params)
 {
-    return flash_save_internal(params, RT_FALSE);
+    int ret;
+
+    flash_lock_ensure();
+    rt_mutex_take(&s_flash_lock, RT_WAITING_FOREVER);
+    ret = flash_save_internal(params, RT_FALSE);
+    rt_mutex_release(&s_flash_lock);
+
+    return ret;
 }
 
 /* 强制保存参数(S2 恢复默认用,值相同也写一条) */
 int drv_flash_save_force(const drv_flash_params_t *params)
 {
-    return flash_save_internal(params, RT_TRUE);
+    int ret;
+
+    flash_lock_ensure();
+    rt_mutex_take(&s_flash_lock, RT_WAITING_FOREVER);
+    ret = flash_save_internal(params, RT_TRUE);
+    rt_mutex_release(&s_flash_lock);
+
+    return ret;
 }
 
 /* 获取诊断信息 */

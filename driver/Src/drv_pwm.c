@@ -106,6 +106,10 @@ typedef struct
     drv_pwm_info_t          data;           /* 影子状态（频率/占空比/运行标志等） */
     struct rt_mutex         lock;           /* 保护 data 与安全时序，避免多线程并发操作 */
     rt_bool_t               hw_inited;      /* GPIO/定时器是否已初始化（open 时做一次） */
+    rt_bool_t               start_pending;  /* 1=已上 24V，正在等待 10ms 延时后写目标占空比 */
+    rt_uint32_t             start_seq;      /* 启动/取消序号：延时期间被 STOP/CLOSE 打断后不再误启动 */
+    rt_uint8_t              start_duty;     /* 延时结束后生效的占空比 */
+    rt_uint32_t             start_compare;  /* 延时结束后生效的 CCR */
 } drv_pwm_dev_t;
 
 static drv_pwm_dev_t s_pwm_dev[DRV_PWM_CH_MAX];
@@ -537,7 +541,13 @@ static int pwm_do_set_duty(drv_pwm_dev_t *d, rt_uint8_t duty_percent)
 }
 
 //启动通道
-static int pwm_do_start(drv_pwm_dev_t *d, rt_uint32_t freq_hz, rt_uint8_t duty_percent)
+//启动准备：调用者必须已持有 d->lock。
+//已运行时只更新频率/占空比并置 already_running；未运行时完成上电+0%输出，
+//把待生效占空比记到 start_* 字段，由调用者先释放锁、延时 10ms 后再调 pwm_start_finish()。
+static int pwm_start_begin(drv_pwm_dev_t *d, rt_uint32_t freq_hz,
+                           rt_uint8_t duty_percent,
+                           rt_bool_t *already_running,
+                           rt_uint32_t *seq_out)
 {
     const pwm_hw_t *hw = d->hw;
     drv_pwm_info_t *data = &d->data;
@@ -545,14 +555,25 @@ static int pwm_do_start(drv_pwm_dev_t *d, rt_uint32_t freq_hz, rt_uint8_t duty_p
     uint32_t compare;
     int ret;
 
+    if ((already_running == RT_NULL) || (seq_out == RT_NULL))
+    {
+        return DRV_PWM_ERR_PARAM;
+    }
+    *already_running = RT_FALSE;
+    *seq_out = 0U;
+
     if (duty_percent > DRV_PWM_DUTY_MAX)
     {
         return DRV_PWM_ERR_PARAM;
     }
 
     target_freq = (freq_hz == 0U) ? data->freq_hz : freq_hz;
+    if (target_freq == 0U)
+    {
+        return DRV_PWM_ERR_PARAM;
+    }
 
-    /* 运行中：只更新频率/占空比，不重新切 24V */
+    /* 运行中：只更新频率/占空比，不重新切 24V，也不需要延时 */
     if (data->running != 0U)
     {
         if (target_freq != data->freq_hz)
@@ -563,6 +584,7 @@ static int pwm_do_start(drv_pwm_dev_t *d, rt_uint32_t freq_hz, rt_uint8_t duty_p
                 return ret;
             }
         }
+        *already_running = RT_TRUE;
         return pwm_do_set_duty(d, duty_percent);
     }
 
@@ -591,18 +613,39 @@ static int pwm_do_start(drv_pwm_dev_t *d, rt_uint32_t freq_hz, rt_uint8_t duty_p
 
     timer_enable(hw->timer);
 
-    /* RT-Thread 里用线程延时替代原裸机 DWT 忙等：只阻塞当前线程，调度器照常跑。
-     * 注意：必须在任务上下文调用（本函数只会从 rt_device_control 进来，满足）。 */
-    rt_thread_mdelay(DRV_PWM_POWER_ON_DELAY_MS);
-
-    data->duty_percent = duty_percent;
-    data->compare      = compare;
-    timer_channel_output_pulse_value_config(hw->timer, hw->timer_channel, compare);
-
-    data->running = 1U;
-    data->switch_count++;
+    /* 延时期间保持 0% 输出，GET_INFO 看到的 running=0；
+     * START 的第二次调用会覆盖这里的待生效值并让旧序号失效。 */
+    data->duty_percent = 0U;
+    data->compare      = 0U;
+    data->running      = 0U;
+    d->start_pending   = RT_TRUE;
+    d->start_duty      = duty_percent;
+    d->start_compare   = compare;
+    d->start_seq++;
+    *seq_out = d->start_seq;
 
     return DRV_PWM_OK;
+}
+
+//启动收尾：调用者已重新持有 d->lock。序号不匹配说明延时期间被 STOP/CLOSE/SET_POWER 取消。
+static rt_bool_t pwm_start_finish(drv_pwm_dev_t *d, rt_uint32_t seq)
+{
+    const pwm_hw_t *hw = d->hw;
+
+    if ((d->start_pending == RT_FALSE) || (d->start_seq != seq))
+    {
+        return RT_FALSE;
+    }
+
+    timer_channel_output_pulse_value_config(hw->timer, hw->timer_channel, d->start_compare);
+
+    d->data.duty_percent = d->start_duty;
+    d->data.compare      = d->start_compare;
+    d->data.running      = 1U;
+    d->data.switch_count++;
+    d->start_pending     = RT_FALSE;
+
+    return RT_TRUE;
 }
 
 //停止通道
@@ -610,6 +653,10 @@ static int pwm_do_stop(drv_pwm_dev_t *d)
 {
     const pwm_hw_t *hw = d->hw;
     drv_pwm_info_t *data = &d->data;
+
+    /* 若正处于 START 的 10ms 上电延时时，让这次延时收尾失效 */
+    d->start_pending = RT_FALSE;
+    d->start_seq++;
 
     /* 顺序反了会在 24V 还带电时留下不确定的 PWM 电平 */
     timer_channel_output_pulse_value_config(hw->timer, hw->timer_channel, 0U);
@@ -634,6 +681,10 @@ static int pwm_do_set_power(drv_pwm_dev_t *d, rt_uint8_t on)
 {
     const pwm_hw_t *hw = d->hw;
     drv_pwm_info_t *data = &d->data;
+
+    /* 若正处于 START 的 10ms 上电延时时，使这次延时收尾失效 */
+    d->start_pending = RT_FALSE;
+    d->start_seq++;
 
     timer_channel_output_pulse_value_config(hw->timer, hw->timer_channel, 0U);
     timer_disable(hw->timer);
@@ -746,6 +797,11 @@ static rt_ssize_t pwm_write(rt_device_t dev, rt_off_t pos, const void *buffer, r
         rt_mutex_release(&d->lock);
         return 0;                       /* 没 open 过，硬件还没初始化 */
     }
+    if (d->start_pending != RT_FALSE)
+    {
+        rt_mutex_release(&d->lock);
+        return 0;                       /* 正在 START 的 10ms 上电延时中，暂不接受写占空比 */
+    }
     ret = pwm_do_set_duty(d, duty);
     rt_mutex_release(&d->lock);
 
@@ -775,6 +831,11 @@ static rt_err_t pwm_control(rt_device_t dev, int cmd, void *args)
             result = -RT_EINVAL;
             break;
         }
+        if (d->start_pending != RT_FALSE)
+        {
+            result = -RT_EBUSY;
+            break;
+        }
         ret = pwm_do_set_freq(d, *(const rt_uint32_t *)args);
         result = (ret == DRV_PWM_OK) ? RT_EOK : -RT_EINVAL;
         break;
@@ -791,14 +852,40 @@ static rt_err_t pwm_control(rt_device_t dev, int cmd, void *args)
     case DRV_PWM_CMD_START:
     {
         const drv_pwm_start_arg_t *arg = (const drv_pwm_start_arg_t *)args;
+        rt_bool_t already_running = RT_FALSE;
+        rt_uint32_t seq = 0U;
 
         if (arg == RT_NULL)
         {
             result = -RT_EINVAL;
             break;
         }
-        ret = pwm_do_start(d, arg->freq_hz, arg->duty_percent);
-        result = (ret == DRV_PWM_OK) ? RT_EOK : -RT_EINVAL;
+
+        ret = pwm_start_begin(d, arg->freq_hz, arg->duty_percent,
+                              &already_running, &seq);
+        if (ret != DRV_PWM_OK)
+        {
+            result = -RT_EINVAL;
+            break;
+        }
+        if (already_running == RT_TRUE)
+        {
+            result = RT_EOK;
+            break;
+        }
+
+        /* 24V 上电后等待 10ms 再给目标占空比：
+         * 必须先释放互斥锁再延时，避免持锁睡眠把其它调用者一起拖住。 */
+        rt_mutex_release(&d->lock);
+        rt_thread_mdelay((rt_int32_t)DRV_PWM_POWER_ON_DELAY_MS);
+        rt_mutex_take(&d->lock, RT_WAITING_FOREVER);
+
+        if (!d->hw_inited)
+        {
+            result = -RT_EIO;
+            break;
+        }
+        result = (pwm_start_finish(d, seq) == RT_TRUE) ? RT_EOK : -RT_EBUSY;
         break;
     }
 

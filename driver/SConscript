@@ -11,13 +11,17 @@ src = Glob('Src/*.c')
 
 # 官方共享库 SConscript 未收集的标准外设库源文件，这里补编（仅本 BSP 生效）：
 #  - gd32f30x_fmc.c   : drv_flash.c 参数存储用
-#  - gd32f30x_timer.c : drv_pwm.c / drv_adc.c 定时器用
+#  - gd32f30x_timer.c : drv_pwm.c / drv_adc.c / drv_flow.c 定时器用
 #  - gd32f30x_adc.c   : drv_adc.c 自定义 ADC 采样用（不开官方 RT_USING_ADC）
+#  - gd32f30x_dbg.c   : drv_dog.c 调试时冻结看门狗(db_periph_enable)用
+# 注意：gd32f30x_fwdgt.c 已由官方共享外设库 SConscript 编译，这里不能再补一遍，
+# 否则链接期会报 fwdgt_xxx multiple definition。
 _periph_src = os.path.join(cwd, '..', '..', 'libraries', 'gd32-arm-series-latest',
                            'GD32F30x', 'GD32F30x_standard_peripheral', 'Source')
 src += [os.path.join(_periph_src, 'gd32f30x_fmc.c'),
         os.path.join(_periph_src, 'gd32f30x_timer.c'),
-        os.path.join(_periph_src, 'gd32f30x_adc.c')]
+        os.path.join(_periph_src, 'gd32f30x_adc.c'),
+        os.path.join(_periph_src, 'gd32f30x_dbg.c')]
 
 group = DefineGroup('drivers', src, depend=[''], CPPPATH=CPPPATH)
 
