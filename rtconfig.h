@@ -104,6 +104,7 @@
 #define RT_USING_HEAP
 /* end of Memory Management */
 #define RT_USING_DEVICE
+#define RT_USING_DEVICE_OPS
 #define RT_USING_CONSOLE
 #define RT_CONSOLEBUF_SIZE 128
 #define RT_CONSOLE_DEVICE_NAME "uart0"
@@ -456,9 +457,6 @@
 #define BSP_UART0_TX_PIN "PA9"
 #define BSP_UART0_RX_PIN "PA10"
 #define BSP_UART0_AFIO "AF1"
-#define BSP_UART1_TX_PIN "PA2"
-#define BSP_UART1_RX_PIN "PA3"
-#define BSP_UART1_AFIO "AF7"
 #define BSP_USING_UART3
 #define BSP_UART3_TX_PIN "PC10"
 #define BSP_UART3_RX_PIN "PC11"

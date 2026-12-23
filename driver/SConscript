@@ -9,9 +9,15 @@ CPPPATH = [cwd, os.path.join(cwd, 'Inc')]
 # 之后每新建一个驱动（drv_fan.c 等）都自动进编译，不用回来改这里
 src = Glob('Src/*.c')
 
-# 官方共享库 SConscript 未收集 FMC 驱动源文件,drv_flash.c 参数存储用,这里补编(仅本 BSP 生效)
-src += [os.path.join(cwd, '..', '..', 'libraries', 'gd32-arm-series-latest',
-                     'GD32F30x', 'GD32F30x_standard_peripheral', 'Source', 'gd32f30x_fmc.c')]
+# 官方共享库 SConscript 未收集的标准外设库源文件，这里补编（仅本 BSP 生效）：
+#  - gd32f30x_fmc.c   : drv_flash.c 参数存储用
+#  - gd32f30x_timer.c : drv_pwm.c / drv_adc.c 定时器用
+#  - gd32f30x_adc.c   : drv_adc.c 自定义 ADC 采样用（不开官方 RT_USING_ADC）
+_periph_src = os.path.join(cwd, '..', '..', 'libraries', 'gd32-arm-series-latest',
+                           'GD32F30x', 'GD32F30x_standard_peripheral', 'Source')
+src += [os.path.join(_periph_src, 'gd32f30x_fmc.c'),
+        os.path.join(_periph_src, 'gd32f30x_timer.c'),
+        os.path.join(_periph_src, 'gd32f30x_adc.c')]
 
 group = DefineGroup('drivers', src, depend=[''], CPPPATH=CPPPATH)
 
