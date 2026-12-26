@@ -504,7 +504,7 @@ static void adc_service_channel(rt_uint8_t ch, drv_adc_temp_adj_t adj_mode, floa
     temp_f = (float)fx100 / 100.0f;
     temp_c = (temp_f - 32.0f) / 1.8f;
 
-    /* P12 补偿口径统一为摄氏度：在摄氏结果上加，避免原来加在华氏上
+    /* P11 补偿口径统一为摄氏度：在摄氏结果上加，避免原来加在华氏上
      * 导致 1℃ 补偿实际只有 1℉≈0.556℃ 的问题。 */
     if ((adj_mode == DRV_ADC_TEMP_ADJ_UP) || (adj_mode == DRV_ADC_TEMP_ADJ_DOWN))
     {

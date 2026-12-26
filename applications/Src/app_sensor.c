@@ -23,33 +23,13 @@ static rt_device_t     s_flow_dev = RT_NULL;  /* 流量设备句柄 */
 static drv_adc_data_t  s_adc_data;            /* 最近一次 8 路温度快照 */
 static uint16_t        s_flow_0p1lpm;         /* 最近一次流量，0.1L/min */
 
-void app_sensor_init(void)
+/* 按当前 P11 重新下发水温温度补偿（上电初始化、P11 修改、S5 恢复默认都会调用） */
+void app_sensor_reapply_params(void)
 {
     drv_adc_temp_adj_cmd_t adj;
     int16_t comp;
 
-    s_adc_dev  = rt_device_find(DRV_ADC_DEV_NAME);
-    s_flow_dev = rt_device_find(DRV_FLOW_DEV_NAME);
-
-    if (s_adc_dev != RT_NULL)
-    {
-        if (rt_device_open(s_adc_dev, RT_DEVICE_OFLAG_RDONLY) != RT_EOK)
-        {
-            s_adc_dev = RT_NULL;
-        }
-    }
-
-    if (s_flow_dev != RT_NULL)
-    {
-        if (rt_device_open(s_flow_dev, RT_DEVICE_OFLAG_RDWR) != RT_EOK)
-        {
-            s_flow_dev = RT_NULL;
-        }
-    }
-
-    /* P12 水温温度补偿：单位 0.1℃，正=上调，负=下调。
-     * RT 驱动补偿量已改成 float 摄氏度，不再像裸机那样按 1℃ 取整丢精度。 */
-    comp = app_param_get_int16(PARAM_ID_P12);
+    comp = app_param_get_int16(PARAM_ID_P11);
     adj.value_c = (float)comp / 10.0f;
     if (comp > 0)
     {
@@ -69,6 +49,32 @@ void app_sensor_init(void)
     {
         (void)rt_device_control(s_adc_dev, DRV_ADC_CMD_SET_TEMP_ADJ, &adj);
     }
+}
+
+void app_sensor_init(void)
+{
+    s_adc_dev  = rt_device_find(DRV_ADC_DEV_NAME);
+    s_flow_dev = rt_device_find(DRV_FLOW_DEV_NAME);
+
+    if (s_adc_dev != RT_NULL)
+    {
+        if (rt_device_open(s_adc_dev, RT_DEVICE_OFLAG_RDONLY) != RT_EOK)
+        {
+            s_adc_dev = RT_NULL;
+        }
+    }
+
+    if (s_flow_dev != RT_NULL)
+    {
+        if (rt_device_open(s_flow_dev, RT_DEVICE_OFLAG_RDWR) != RT_EOK)
+        {
+            s_flow_dev = RT_NULL;
+        }
+    }
+
+    /* P11 水温温度补偿：单位 0.1℃，正=上调，负=下调。
+     * RT 驱动补偿量已改成 float 摄氏度，不再像裸机那样按 1℃ 取整丢精度。 */
+    app_sensor_reapply_params();
 
     rt_memset(&s_adc_data, 0, sizeof(s_adc_data));
     for (uint32_t ch = 0U; ch < (uint32_t)DRV_ADC_CH_MAX; ch++)

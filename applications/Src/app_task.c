@@ -70,7 +70,7 @@ static void app_work_thread_entry(void *parameter)
             continue;
         }
 
-        /* Modbus 命令写钩子事件：立即处理 S0~S4（邮箱在 app_modbus 内） */
+        /* Modbus 命令写钩子事件：立即处理 S0~S5（邮箱在 app_modbus 内） */
         if ((recved & APP_EVT_MODBUS_CMD) != 0U)
         {
             app_modbus_handle_cmds();
@@ -169,7 +169,7 @@ void app_task_init(void)
     /* 5. 应用层设备句柄/参数/传感器/保护/化霜/控制/EEV */
     (void)app_io_init();               /* 打开 pump_pwm/fan_pwm/eev，失败时各接口安全返回 */
     app_params_init();                 /* Flash 参数拷贝到 RAM 快照 */
-    app_sensor_init();                 /* 打开 temp_adc/flow，下发 P12 温度补偿 */
+    app_sensor_init();                 /* 打开 temp_adc/flow，下发 P11 温度补偿 */
     app_protect_init();
     app_defrost_init();
     app_control_init();
@@ -184,8 +184,8 @@ void app_task_init(void)
     }
     app_modbus_init();
 
-    /* 7. 上电安全输出：压机/风机停、四通阀 HEAT、水泵按 P10 启动 */
-    app_io_safe_init((uint8_t)app_param_get_int16(PARAM_ID_P10));
+    /* 7. 上电安全输出：压机/风机停、四通阀 HEAT、水泵按 S3 默认 50% 启动 */
+    app_io_safe_init((uint8_t)APP_PUMP_DUTY_DEFAULT);
 
     /* 8. EEV 归零（异步，归零完成后 app_io_tick_10ms 自动补 350P） */
     app_io_eev_home();
@@ -226,7 +226,8 @@ void app_task_init(void)
         app_log_printf("[app] timer_1s start failed: %d\n", rr);
     }
 
-    app_log_printf("[app] chiller app started: tset=%d, p10=%d\n",
+    app_log_printf("[app] chiller app started: tset=%d, pump_default=%u, p11=%d\n",
                    (int)app_control_get_setpoint(),
-                   (int)app_param_get_int16(PARAM_ID_P10));
+                   (unsigned)APP_PUMP_DUTY_DEFAULT,
+                   (int)app_param_get_int16(PARAM_ID_P11));
 }

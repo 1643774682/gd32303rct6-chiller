@@ -124,7 +124,7 @@ void app_control_init(void)
     s_comp_off_ms = 0;
     s_idle_ms = 0;
 
-    /* S1 设定温度不做掉电保存，上电回默认 25.0℃，由主机在启动前重新下发 S1 */
+    /* S1 设定温度不做掉电保存，上电回默认 5.0℃（协议默认 50），由主机在启动前重新下发 S1 */
     s_tset = APP_TSET_DEFAULT;
     s_power_off_req = false;
     s_power_on_req = false;
@@ -179,7 +179,16 @@ void app_control_on_setpoint(int16_t tset)
     int16_t lo;
     int16_t hi;
 
-    /* 先按参数表 P09 下限/P08 上限夹一次 */
+    /* 先按协议 S1 范围 2.8~40.0℃ 夹一次，再按参数表 P09 下限/P08 上限夹 */
+    if (tset < APP_TSET_PROTO_MIN)
+    {
+        tset = APP_TSET_PROTO_MIN;
+    }
+    if (tset > APP_TSET_PROTO_MAX)
+    {
+        tset = APP_TSET_PROTO_MAX;
+    }
+
     lo = app_param_get_int16(PARAM_ID_P09);
     hi = app_param_get_int16(PARAM_ID_P08);
 

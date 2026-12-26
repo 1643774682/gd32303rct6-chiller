@@ -14,7 +14,7 @@
 #define DRV_FLASH_PARAM_NUM          (PARAM_NUM)                         //参数个数,等价于 PARAM_NUM
 
 #define DRV_FLASH_MAGIC              (0x4D524150UL)                      //魔数 "PARM"
-#define DRV_FLASH_FORMAT             (1U)                                //记录格式版本
+#define DRV_FLASH_FORMAT             (2U)                                //记录格式版本:2=新协议P01~P35；旧format=1记录判废，不迁移
 
 #define DRV_FLASH_SLOT_SIZE          (256U)                              //固定槽位大小
 #define DRV_FLASH_RECORD_HEAD        (12U)                               //magic4+format2+len2+seq4
@@ -49,7 +49,7 @@
 #define DRV_FLASH_ERR_VERIFY         (-5)    /* 写完回读不一致 */
 
 /* RAM 快照:下标 = 参数 id - 1,与 drv_flash_params_t 完全一致
- * 注意是 int16_t:P04/P06/P09/P12/P19~P28 都可能为负 */
+ * 注意是 int16_t:P04/P06/P11/P18~P25/P31/P34 都可能为负 */
 typedef struct
 {
     int16_t p[PARAM_NUM];
@@ -87,7 +87,7 @@ int drv_flash_load(drv_flash_params_t *params);
 /* 保存参数(与最新记录完全相同则跳过) */
 int drv_flash_save(const drv_flash_params_t *params);
 
-/* 强制保存参数(S2 恢复默认用,值相同也写一条) */
+/* 强制保存参数(S5 恢复默认用,值相同也写一条) */
 int drv_flash_save_force(const drv_flash_params_t *params);
 
 /* 获取诊断信息 */

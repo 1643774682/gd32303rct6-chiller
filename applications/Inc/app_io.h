@@ -23,6 +23,7 @@ uint16_t   app_io_eev_position(void);
 void       app_io_pump_start(uint8_t duty_percent);
 void       app_io_pump_stop(void);
 bool       app_io_pump_is_on(void);
+uint8_t    app_io_pump_get_duty(void);               /* 读PWM驱动实际转速，停泵返回0 */
 void       app_io_ozone_set(bool on);
 bool       app_io_ozone_is_on(void);
 

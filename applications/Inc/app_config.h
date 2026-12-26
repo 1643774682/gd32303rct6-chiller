@@ -29,8 +29,18 @@
 #define APP_EEV_STANDBY_P           350.0f
 #define APP_EEV_STANDBY_0P1P        3500U
 
-/* 设定温度默认值 25.0℃（0.1℃ 单位） */
-#define APP_TSET_DEFAULT            250
+/* 设定温度默认值 5.0℃（0.1℃ 单位，按新协议 S1 默认 50） */
+#define APP_TSET_DEFAULT            50
+
+/* 协议规定的设定温度上下限（0.1℃ 单位）：2.8~40.0℃ */
+#define APP_TSET_PROTO_MIN          28
+#define APP_TSET_PROTO_MAX          400
+
+/* S3 水泵转速默认值（%） */
+#define APP_PUMP_DUTY_DEFAULT       50U
+
+/* C11 软件版本（新协议固定 uint16 上报 1） */
+#define APP_SOFTWARE_VERSION        1U
 
 /* 水泵默认 PWM 频率 */
 #define APP_PUMP_DEFAULT_FREQ_HZ    1000U
@@ -45,7 +55,7 @@
 #define APP_FLOW_PROTECT_ENABLE     0
 #endif
 
-/* 硬件水流量电路修改期间，上位机读取 C03 时固定上报虚假流量。
+/* 硬件水流量电路修改期间，上位机读取 C05 时固定上报虚假流量。
  * 单位 0.1L/min：200 = 20.0L/min。电路修好后把 ENABLE 改为 0 即恢复真实值。 */
 #ifndef APP_FLOW_FAKE_REPORT_ENABLE
 #define APP_FLOW_FAKE_REPORT_ENABLE 1

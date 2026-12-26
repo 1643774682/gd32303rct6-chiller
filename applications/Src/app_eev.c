@@ -28,15 +28,15 @@ typedef enum
 /* 当前全局状态 */
 static eev_state_t s_state;
 static uint32_t    s_ms;            /* 当前状态内的计时,单位 ms */
-static uint32_t    s_exhaust_ms;    /* 闭环内排气检查计时,独立于 P18 周期 */
-static bool        s_closed_first;  /* 刚进闭环:第一拍立即调节,不等 P18 */
+static uint32_t    s_exhaust_ms;    /* 闭环内排气检查计时,独立于 P17 周期 */
+static bool        s_closed_first;  /* 刚进闭环:第一拍立即调节,不等 P17 */
 static float       s_current_p;     /* 当前开度,单位 P */
 static float       s_last_dtc_c;    /* 上一次过热度,单位 ℃ */
 static bool        s_had_closed;    /* 本次运行是否进过闭环 */
 static bool        s_comp_was_on;   /* 上一拍压缩机状态,用于抓下降沿 */
 static app_mode_t  s_stop_mode;     /* 压缩机停止瞬间的模式 */
 
-/* P15/P14 得 P，P16/P17 得系数，P19~P28 得 ℃ */
+/* P14/P13 得 P，P15/P16 得系数，P18~P27 得 ℃ */
 static float eev_param_0p1(param_id_t id)
 {
     return (float)app_param_get_int16(id) / 10.0f;
@@ -75,32 +75,32 @@ static float eev_target_superheat(app_mode_t mode, float ref_c)
     {
         if (ref_c <= 20.0f)
         {
-            return eev_param_0p1(PARAM_ID_P19);
+            return eev_param_0p1(PARAM_ID_P18);
         }
         if (ref_c <= 30.0f)
         {
-            return eev_param_0p1(PARAM_ID_P20);
+            return eev_param_0p1(PARAM_ID_P19);
         }
         if (ref_c <= 40.0f)
         {
-            return eev_param_0p1(PARAM_ID_P21);
+            return eev_param_0p1(PARAM_ID_P20);
         }
-        return eev_param_0p1(PARAM_ID_P22);
+        return eev_param_0p1(PARAM_ID_P21);
     }
 
     if (ref_c <= 5.0f)
     {
-        return eev_param_0p1(PARAM_ID_P23);
+        return eev_param_0p1(PARAM_ID_P22);
     }
     if (ref_c <= 10.0f)
     {
-        return eev_param_0p1(PARAM_ID_P24);
+        return eev_param_0p1(PARAM_ID_P23);
     }
     if (ref_c <= 20.0f)
     {
-        return eev_param_0p1(PARAM_ID_P25);
+        return eev_param_0p1(PARAM_ID_P24);
     }
-    return eev_param_0p1(PARAM_ID_P26);
+    return eev_param_0p1(PARAM_ID_P25);
 }
 
 /* 初开度设置:制热 = 环境℃ * 5.5 + 160P,制冷 = 出水℃ * 10.0 + 120P */
@@ -133,8 +133,8 @@ static float eev_calc_initial(app_mode_t mode)
 
 /* 闭环调节
  * DTC  = 回气 - 阀前(制热) / 回气 - 阀后(制冷)，单位 ℃
- * DTS  = P19~P26 分段，单位 ℃
- * KP   = P16/10，KD = P17/10，无量纲
+ * DTS  = P18~P25 分段，单位 ℃
+ * KP   = P15/10，KD = P16/10，无量纲
  * 开度 = KP*(DTC-DTS) + KD*(DTC-DTCn-1)，单位 P */
 static void eev_closed_step(app_mode_t mode)
 {
@@ -176,17 +176,17 @@ static void eev_closed_step(app_mode_t mode)
     dtc = ret_c - ref_c;
     dts = eev_target_superheat(mode, ref_c);
 
-    kp = eev_param_0p1(PARAM_ID_P16);       /* 50 -> 5.0 */
-    kd = eev_param_0p1(PARAM_ID_P17);       /* 20 -> 2.0 */
+    kp = eev_param_0p1(PARAM_ID_P15);       /* 50 -> 5.0 */
+    kd = eev_param_0p1(PARAM_ID_P16);       /* 20 -> 2.0 */
 
     /* 首次进入闭环时,按约定用 0 起算 */
     delta = kp * (dtc - dts) + kd * (dtc - s_last_dtc_c);
 
     s_last_dtc_c = dtc;
 
-    /* 输出夹到 P15(最小开度,默认 80P) */
+    /* 输出夹到 P14(最小开度,默认 80P) */
     s_current_p = eev_clamp(s_current_p + delta,
-                            eev_param_0p1(PARAM_ID_P15),
+                            eev_param_0p1(PARAM_ID_P14),
                             EEV_OPEN_MAX_P);
 
     eev_apply();
@@ -207,7 +207,7 @@ void app_eev_init(void)
 
 void app_eev_tick_10ms(app_mode_t mode, bool comp_on, bool defrost)
 {
-    /* 化霜:EEV 由 app_defrost 全权控制(P36/350P),本模块只复位状态 */
+    /* 化霜:EEV 由 app_defrost 全权控制(P35/350P),本模块只复位状态 */
     if (defrost)
     {
         s_state = EEV_ST_IDLE;
@@ -215,8 +215,8 @@ void app_eev_tick_10ms(app_mode_t mode, bool comp_on, bool defrost)
         return;
     }
 
-    /* 手动模式:P13=0 时按 P14 走,P13 是 0/1 枚举,不换算 */
-    if (app_param_get_int16(PARAM_ID_P13) == 0)
+    /* 手动模式:P12=0 时按 P13 走,P12 是 0/1 枚举,不换算 */
+    if (app_param_get_int16(PARAM_ID_P12) == 0)
     {
         if (s_state != EEV_ST_MANUAL)
         {
@@ -229,8 +229,8 @@ void app_eev_tick_10ms(app_mode_t mode, bool comp_on, bool defrost)
         {
             s_ms = 0;
 
-            /* P14 单位 0.1P(/10),范围 0~480P */
-            s_current_p = eev_clamp(eev_param_0p1(PARAM_ID_P14), 0.0f, EEV_OPEN_MAX_P);
+            /* P13 单位 0.1P(/10),范围 0~480P */
+            s_current_p = eev_clamp(eev_param_0p1(PARAM_ID_P13), 0.0f, EEV_OPEN_MAX_P);
             eev_apply();
         }
         return;
@@ -338,21 +338,21 @@ void app_eev_tick_10ms(app_mode_t mode, bool comp_on, bool defrost)
     case EEV_ST_CLOSED:
     {
         float    exhaust_c;
-        float    p27_c;
+        float    p26_c;
         uint32_t period_ms;
 
         s_ms         += APP_TICK_MS;
         s_exhaust_ms += APP_TICK_MS;
 
-        /* 排气干预:独立 1s 节拍,不受 P18 周期约束 */
+        /* 排气干预:独立 1s 节拍,不受 P17 周期约束 */
         if (s_exhaust_ms >= EEV_EXHAUST_CHECK_MS)
         {
             s_exhaust_ms = 0;
 
             exhaust_c = eev_sensor_c(APP_SENSOR_EXHAUST);
-            p27_c     = eev_param_0p1(PARAM_ID_P27);    /* 950 -> 95.0℃ */
+            p26_c     = eev_param_0p1(PARAM_ID_P26);    /* 950 -> 95.0℃ */
 
-            if (app_sensor_is_valid(APP_SENSOR_EXHAUST) && (exhaust_c >= p27_c))
+            if (app_sensor_is_valid(APP_SENSOR_EXHAUST) && (exhaust_c >= p26_c))
             {
                 s_current_p = EEV_OPEN_MAX_P;
                 eev_apply();
@@ -362,7 +362,7 @@ void app_eev_tick_10ms(app_mode_t mode, bool comp_on, bool defrost)
             }
         }
 
-        /* 刚进闭环:立即调一拍,之后才按 P18 周期走 */
+        /* 刚进闭环:立即调一拍,之后才按 P17 周期走 */
         if (s_closed_first)
         {
             s_closed_first = false;
@@ -371,8 +371,8 @@ void app_eev_tick_10ms(app_mode_t mode, bool comp_on, bool defrost)
             break;
         }
 
-        /* P18 单位 0.1s:450 -> 45.0s -> 45000ms */
-        period_ms = (uint32_t)(eev_param_0p1(PARAM_ID_P18) * 1000.0f);
+        /* P17 单位 0.1s:450 -> 45.0s -> 45000ms */
+        period_ms = (uint32_t)(eev_param_0p1(PARAM_ID_P17) * 1000.0f);
 
         if (s_ms < period_ms)
         {
@@ -387,8 +387,8 @@ void app_eev_tick_10ms(app_mode_t mode, bool comp_on, bool defrost)
     case EEV_ST_EXHAUST:
     {
         float exhaust_c;
+        float p26_c;
         float p27_c;
-        float p28_c;
         float recover_c;
 
         s_ms += APP_TICK_MS;
@@ -399,9 +399,9 @@ void app_eev_tick_10ms(app_mode_t mode, bool comp_on, bool defrost)
         s_ms = 0;
 
         exhaust_c = eev_sensor_c(APP_SENSOR_EXHAUST);
-        p27_c     = eev_param_0p1(PARAM_ID_P27);
-        p28_c     = eev_param_0p1(PARAM_ID_P28);        /* 30 -> 3.0℃ */
-        recover_c = p27_c - 3.0f * p28_c;               /* 95.0 - 9.0 = 86.0℃ */
+        p26_c     = eev_param_0p1(PARAM_ID_P26);
+        p27_c     = eev_param_0p1(PARAM_ID_P27);        /* 30 -> 3.0℃ */
+        recover_c = p26_c - 3.0f * p27_c;               /* 95.0 - 9.0 = 86.0℃ */
 
         if (app_sensor_is_valid(APP_SENSOR_EXHAUST) && (exhaust_c < recover_c))
         {

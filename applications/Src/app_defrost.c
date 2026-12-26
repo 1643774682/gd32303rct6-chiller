@@ -52,10 +52,10 @@ bool app_defrost_check_enter(void)
 {
     int16_t  env;
     int16_t  before;
-    int16_t  p29;
+    int16_t  p28;
+    int16_t  p31;
     int16_t  p32;
     int16_t  p33;
-    int16_t  p34;
     uint32_t total_need_ms;
 
     /* E3 的两个计时：只有在制热 RUN 里才会被调用，所以这里累加就是制热运行时间 */
@@ -71,13 +71,13 @@ bool app_defrost_check_enter(void)
     env    = app_sensor_get(APP_SENSOR_ENV);
     before = app_sensor_get(APP_SENSOR_BEFORE_VALVE);
 
-    p29 = app_param_get_int16(PARAM_ID_P29);
+    p28 = app_param_get_int16(PARAM_ID_P28);
+    p31 = app_param_get_int16(PARAM_ID_P31);
     p32 = app_param_get_int16(PARAM_ID_P32);
     p33 = app_param_get_int16(PARAM_ID_P33);
-    p34 = app_param_get_int16(PARAM_ID_P34);
 
-    /* E1：环境 ≤ P34 持续 3min */
-    if (app_sensor_is_valid(APP_SENSOR_ENV) && (env <= p34))
+    /* E1：环境 ≤ P33 持续 3min */
+    if (app_sensor_is_valid(APP_SENSOR_ENV) && (env <= p33))
     {
         if (s_e1_ms < DF_E12_CONFIRM_MS)
         {
@@ -89,8 +89,8 @@ bool app_defrost_check_enter(void)
         s_e1_ms = 0;
     }
 
-    /* E2：阀前 ≤ P32 持续 3min */
-    if (app_sensor_is_valid(APP_SENSOR_BEFORE_VALVE) && (before <= p32))
+    /* E2：阀前 ≤ P31 持续 3min */
+    if (app_sensor_is_valid(APP_SENSOR_BEFORE_VALVE) && (before <= p31))
     {
         if (s_e2_ms < DF_E12_CONFIRM_MS)
         {
@@ -102,15 +102,15 @@ bool app_defrost_check_enter(void)
         s_e2_ms = 0;
     }
 
-    /* E3：累计制热 ≥ P29（单位 0.1min，450 = 45.0min = 2700s = 2700000ms）
+    /* E3：累计制热 ≥ P28（单位 0.1min，450 = 45.0min = 2700s = 2700000ms）
      *     且连续制热 ≥ 5min */
-    total_need_ms = (uint32_t)p29 * 6000U;
+    total_need_ms = (uint32_t)p28 * 6000U;
     s_e3_ok = (s_heat_total_ms >= total_need_ms) && (s_heat_cont_ms >= DF_CONT_HEAT_MS);
 
-    /* E4：(环境 − 阀前) ≥ P33 持续 30s */
+    /* E4：(环境 − 阀前) ≥ P32 持续 30s */
     if (app_sensor_is_valid(APP_SENSOR_ENV) &&
         app_sensor_is_valid(APP_SENSOR_BEFORE_VALVE) &&
-        ((int16_t)(env - before) >= p33))
+        ((int16_t)(env - before) >= p32))
     {
         if (s_e4_ms < DF_E4_CONFIRM_MS)
         {
@@ -142,20 +142,20 @@ void app_defrost_reset_enter(void)
 
 void app_defrost_start(void)
 {
-    int16_t p36;
+    int16_t p35;
 
     s_phase    = DF_PREPARE;
     s_ms       = 0;
     s_valve_on = false;
     s_fan_on   = false;
 
-    /* t=0：停压缩机 + 风机。这一瞬间就是化霜计时起点，P30 的 8min 包含后面的 60s 准备 */
+    /* t=0：停压缩机 + 风机。这一瞬间就是化霜计时起点，P29 的 8min 包含后面的 60s 准备 */
     app_io_comp_set(false);
     app_io_fan_set(false);
 
-    /* EEV 切到 P36 的化霜开度（P36 单位 0.1P，默认 4800 = 480.0P，除 10 得 P） */
-    p36 = app_param_get_int16(PARAM_ID_P36);
-    app_io_eev_set_p((float)p36 / 10.0f);
+    /* EEV 切到 P35 的化霜开度（P35 单位 0.1P，默认 4800 = 480.0P，除 10 得 P） */
+    p35 = app_param_get_int16(PARAM_ID_P35);
+    app_io_eev_set_p((float)p35 / 10.0f);
 
     /* 进入计时清零，化霜结束后重新累计 */
     app_defrost_reset_enter();
@@ -165,10 +165,10 @@ app_defrost_state_t app_defrost_tick_10ms(void)
 {
     int16_t  before;
     int16_t  outlet;
+    int16_t  p29;
     int16_t  p30;
-    int16_t  p31;
-    int16_t  p35;
-    uint32_t p30_ms;
+    int16_t  p34;
+    uint32_t p29_ms;
 
     s_ms += APP_TICK_MS;
 
@@ -195,17 +195,17 @@ app_defrost_state_t app_defrost_tick_10ms(void)
         before = app_sensor_get(APP_SENSOR_BEFORE_VALVE);
         outlet = app_sensor_get(APP_SENSOR_OUTLET);
 
+        p29 = app_param_get_int16(PARAM_ID_P29);
         p30 = app_param_get_int16(PARAM_ID_P30);
-        p31 = app_param_get_int16(PARAM_ID_P31);
-        p35 = app_param_get_int16(PARAM_ID_P35);
+        p34 = app_param_get_int16(PARAM_ID_P34);
 
-        /* P30 单位 0.1min，80 = 8.0min = 480s = 480000ms */
-        p30_ms = (uint32_t)p30 * 6000U;
+        /* P29 单位 0.1min，80 = 8.0min = 480s = 480000ms */
+        p29_ms = (uint32_t)p29 * 6000U;
 
         /* 退出条件三选一：阀前到温 / 超时 / 出水防冻 */
-        if ((app_sensor_is_valid(APP_SENSOR_BEFORE_VALVE) && (before >= p31)) ||
-            (s_ms >= p30_ms) ||
-            (app_sensor_is_valid(APP_SENSOR_OUTLET) && (outlet <= p35)))
+        if ((app_sensor_is_valid(APP_SENSOR_BEFORE_VALVE) && (before >= p30)) ||
+            (s_ms >= p29_ms) ||
+            (app_sensor_is_valid(APP_SENSOR_OUTLET) && (outlet <= p34)))
         {
             app_io_comp_set(false);     /* t=0：停压缩机 */
             s_phase    = DF_EXIT;

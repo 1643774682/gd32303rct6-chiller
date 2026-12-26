@@ -315,6 +315,29 @@ bool app_io_pump_is_on(void)
     return (info.running != 0U);
 }
 
+/* C06 水泵当前转速：读 PWM 驱动实际 running/duty_percent，停泵返回 0 */
+uint8_t app_io_pump_get_duty(void)
+{
+    drv_pwm_info_t info;
+
+    if (s_pump_dev == RT_NULL)
+    {
+        return 0U;
+    }
+
+    rt_memset(&info, 0, sizeof(info));
+    if (rt_device_control(s_pump_dev, DRV_PWM_CMD_GET_INFO, &info) != RT_EOK)
+    {
+        return 0U;
+    }
+    if (info.running == 0U)
+    {
+        return 0U;
+    }
+
+    return info.duty_percent;
+}
+
 /* ------------------------- 臭氧 ------------------------- */
 void app_io_ozone_set(bool on)
 {

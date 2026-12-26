@@ -666,7 +666,7 @@ int drv_flash_save(const drv_flash_params_t *params)
     return ret;
 }
 
-/* 强制保存参数(S2 恢复默认用,值相同也写一条) */
+/* 强制保存参数(S5 恢复默认用,值相同也写一条) */
 int drv_flash_save_force(const drv_flash_params_t *params)
 {
     int ret;

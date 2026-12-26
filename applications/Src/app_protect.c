@@ -11,8 +11,8 @@
 
 static bool        s_fault;              /* 1=已锁存故障 */
 static app_fault_t s_first_fault;        /* 第一个故障 */
-static uint16_t    s_sensor_bits;        /* C14 */
-static uint16_t    s_system_bits;        /* C15 */
+static uint16_t    s_sensor_bits;        /* C09 */
+static uint16_t    s_system_bits;        /* C10（只保存需要上报的位） */
 static uint32_t    s_startup_ms;         /* 上电后用于 5s 屏蔽和 90s 水流闸门 */
 static bool        s_flow_gate_done;     /* 1=上电 90s 水流闸门已判定 */
 static uint32_t    s_flow_ok_ms;         /* 窗口内"连续达标"累计时间,一断就清零 */
@@ -49,16 +49,21 @@ static void app_protect_sensor(app_sensor_ch_t ch, uint16_t bit, app_fault_t fau
     }
 }
 
-/* 系统故障确认 */
-static void app_protect_system(uint16_t bit, app_fault_t fault)
+/* 只锁存故障，不置位 C10 上报位（用于保留逻辑但协议要求上报 0 的进水保护） */
+static void app_protect_latch(app_fault_t fault)
 {
-    s_system_bits |= bit;
-
     if (s_fault == false)
     {
         s_fault       = true;
         s_first_fault = fault;
     }
+}
+
+/* 系统故障确认（记录 C10 位并锁存第一个故障） */
+static void app_protect_system(uint16_t bit, app_fault_t fault)
+{
+    s_system_bits |= bit;
+    app_protect_latch(fault);
 }
 
 void app_protect_init(void)
@@ -108,10 +113,15 @@ void app_protect_tick_10ms(app_mode_t mode)
         return;
     }
 
-    /* 传感器故障先查 */
-    app_protect_sensor(APP_SENSOR_INLET,   0x0001U, APP_FAULT_SENSOR_INLET);
-    app_protect_sensor(APP_SENSOR_EXHAUST, 0x0002U, APP_FAULT_SENSOR_EXHAUST);
-    app_protect_sensor(APP_SENSOR_ENV,     0x0004U, APP_FAULT_SENSOR_ENV);
+    /* 传感器故障先查：C09 bit0~bit6 顺序固定，T6 预留通道不判断。
+     * 检测逻辑与进水一致：开/短路无效连续 1s 确认后锁存；多路同时无效可同时置位。 */
+    app_protect_sensor(APP_SENSOR_ENV,          0x0001U, APP_FAULT_SENSOR_ENV);
+    app_protect_sensor(APP_SENSOR_OUTLET,       0x0002U, APP_FAULT_SENSOR_OUTLET);
+    app_protect_sensor(APP_SENSOR_INLET,        0x0004U, APP_FAULT_SENSOR_INLET);
+    app_protect_sensor(APP_SENSOR_AFTER_VALVE,  0x0008U, APP_FAULT_SENSOR_AFTER_VALVE);
+    app_protect_sensor(APP_SENSOR_EXHAUST,      0x0010U, APP_FAULT_SENSOR_EXHAUST);
+    app_protect_sensor(APP_SENSOR_BEFORE_VALVE, 0x0020U, APP_FAULT_SENSOR_BEFORE_VALVE);
+    app_protect_sensor(APP_SENSOR_RETURN,       0x0040U, APP_FAULT_SENSOR_RETURN);
 
     if (s_fault)
     {
@@ -140,28 +150,28 @@ void app_protect_tick_10ms(app_mode_t mode)
     p06 = app_param_get_int16(PARAM_ID_P06);
     p07 = app_param_get_int16(PARAM_ID_P07);
 
-    /* C15 bit0 排气过高 */
+    /* C10 bit0 排气过高 */
     if (app_sensor_is_valid(APP_SENSOR_EXHAUST) && (exhaust > p07))
     {
         app_protect_system(0x0001U, APP_FAULT_EXHAUST_HIGH);
         return;
     }
 
-    /* C15 bit1 环境过高 */
+    /* C10 bit9 环境温度过高/过低保护（协议合并为一位） */
     if (app_sensor_is_valid(APP_SENSOR_ENV) && (env > p03))
     {
-        app_protect_system(0x0002U, APP_FAULT_ENV_HIGH);
+        app_protect_system(0x0200U, APP_FAULT_ENV_HIGH);
         return;
     }
 
-    /* C15 bit2 环境过低 */
+    /* C10 bit9 环境温度过低（与过高共用 bit9） */
     if (app_sensor_is_valid(APP_SENSOR_ENV) && (env < p04))
     {
-        app_protect_system(0x0004U, APP_FAULT_ENV_LOW);
+        app_protect_system(0x0200U, APP_FAULT_ENV_LOW);
         return;
     }
 
-    /* C15 bit3 水流故障 */
+    /* C10 bit3 水流故障 */
     if (s_flow_gate_done == false)
     {
         if (flow >= (uint16_t)p02)
@@ -230,17 +240,18 @@ void app_protect_tick_10ms(app_mode_t mode)
         }
     }
 
-    /* C15 bit4 水温过高 */
+    /* 进水温度过高保护：保留 P05/P06 原有判断和停机锁存逻辑，
+     * 但按确认口径 C10 bit4/bit5 固定上报 0，因此只锁存故障、不置 s_system_bits。 */
     if (app_sensor_is_valid(APP_SENSOR_INLET) && (inlet >= p05))
     {
-        app_protect_system(0x0010U, APP_FAULT_WATER_HIGH);
+        app_protect_latch(APP_FAULT_WATER_HIGH);
         return;
     }
 
-    /* C15 bit5 水温过低 */
+    /* 进水温度过低保护：同上，只锁存不置 C10 bit4/bit5 */
     if (app_sensor_is_valid(APP_SENSOR_INLET) && (inlet < p06))
     {
-        app_protect_system(0x0020U, APP_FAULT_WATER_LOW);
+        app_protect_latch(APP_FAULT_WATER_LOW);
         return;
     }
 }

@@ -22,6 +22,7 @@ typedef enum
 } app_sensor_ch_t;
 
 void     app_sensor_init(void);
+void     app_sensor_reapply_params(void);   /* 重新下发 P11 温度补偿，不重开设备 */
 void     app_sensor_tick_10ms(void);
 int16_t  app_sensor_get(app_sensor_ch_t ch);
 bool     app_sensor_is_valid(app_sensor_ch_t ch);

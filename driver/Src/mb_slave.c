@@ -33,7 +33,7 @@ static rt_bool_t s_inited = RT_FALSE;
 /* 写命令回调 */
 static volatile mb_write_hook_t s_write_hook = RT_NULL;
 
-/* Modbus 线程正在收帧/发响应标志，供 S3 复位前判断 */
+/* Modbus 线程正在收帧/发响应标志，供 S4 复位前判断 */
 static volatile rt_uint8_t s_tx_busy = 0U;
 
 /* 诊断统计 */
@@ -316,7 +316,7 @@ static void mb_frame_process(int len)
         return;
     }
 
-    /* 进入处理前就置忙，避免 S3 命令刚写进寄存器时外部误以为发送已结束 */
+    /* 进入处理前就置忙，避免 S4 命令刚写进寄存器时外部误以为发送已结束 */
     s_tx_busy = 1U;
     s_diag.rx_frame_count++;
 

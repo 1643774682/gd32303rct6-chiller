@@ -13,18 +13,19 @@
 /* ======================= 保持寄存器地址表 ======================= */
 /* 完整迁移裸机 driver_modbus.h 的三段式地址布局 */
 #define REG_STATUS_START        0x0000U
-#define REG_STATUS_END          0x000FU
+#define REG_STATUS_END          0x000BU /* C00~C11 共 12 个状态寄存器 */
 
 #define REG_CMD_START           0x0064U
-#define REG_CMD_END             0x0068U
+#define REG_CMD_END             0x0069U
 #define REG_CMD_S0_POWER        0x0064U /* 0=停止,非 0=启动 */
 #define REG_CMD_S1_SET_TEMP     0x0065U /* 设定温度,单位 0.1℃ */
-#define REG_CMD_S2_FACTORY      0x0066U /* 写 1 恢复默认参数 */
-#define REG_CMD_S3_REBOOT       0x0067U /* 写 1 保存后重启 */
-#define REG_CMD_S4_OZONE        0x0068U /* 0=关臭氧,非 0=开臭氧 */
+#define REG_CMD_S2_OUTPUTS      0x0066U /* 输出控制 bit0=臭氧,其余保留 */
+#define REG_CMD_S3_PUMP_SPEED   0x0067U /* 水泵转速 0~100%,写0停泵 */
+#define REG_CMD_S4_REBOOT       0x0068U /* 写 1 重启冷水机 */
+#define REG_CMD_S5_FACTORY      0x0069U /* 写 1 恢复默认参数 */
 
 #define REG_PARAM_START         0x00C8U /* P01 起始地址 200 */
-#define REG_PARAM_END           (REG_PARAM_START + PARAM_NUM - 1U) /* P36=235，与裸机 driver_modbus.h 一致 */
+#define REG_PARAM_END           0x00EBU /* P35 结束地址 235（209 为空地址） */
 #define REG_REG_AREA_END        0x00FFU /* holding_reg 最大下标 255 */
 
 #define MB_REG_COUNT            256U
@@ -71,7 +72,7 @@ int mb_slave_clear_cmd(rt_uint16_t addr);
 /* 命令区写通知钩子（线程安全，只保存指针） */
 void mb_slave_set_write_hook(mb_write_hook_t hook);
 
-/* 当前 Modbus 线程是否正在处理/发送一帧，用于 S3 复位前等应答发完 */
+/* 当前 Modbus 线程是否正在处理/发送一帧，用于 S4 复位前等应答发完 */
 rt_bool_t mb_slave_is_tx_busy(void);
 
 /* 诊断信息拷贝 */
