@@ -114,7 +114,7 @@ void app_task_init(void)
     app_log_init();
 
     /* 2. 事件对象先初始化，Modbus 写钩子/软定时器都要用 */
-    if (rt_event_init(&s_app_event, "app_evt", RT_IPC_FLAG_FIFO) != RT_EOK)
+    if (rt_event_init(&s_app_event,"app_evt",RT_IPC_FLAG_FIFO) != RT_EOK)
     {
         rt_kprintf("[app] event init failed\n");
         return;
